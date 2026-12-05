@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/constants/motor_catalog.dart';
+
 class ProductService {
   final SupabaseClient _supabase = Supabase.instance.client;
 
@@ -23,6 +25,8 @@ class ProductService {
     String? propertyCity,
     String? propertyZone,
     String? propertyQuarter,
+    // Champs spécifiques à la rubrique Moteur
+    Map<String, dynamic>? motorDetails,
   }) async {
     final user = _supabase.auth.currentUser;
     if (user == null) {
@@ -82,6 +86,7 @@ class ProductService {
       if (propertyCity != null) 'property_city': propertyCity,
       if (propertyZone != null) 'property_zone': propertyZone,
       if (propertyQuarter != null) 'property_quarter': propertyQuarter,
+      if (motorDetails != null) 'motor_details': motorDetails,
     };
 
     print('Tentative de création du produit avec: $productData');
@@ -218,6 +223,18 @@ class ProductService {
       print('🔍 Détails de l\'erreur: ${e.toString()}');
       throw Exception('Impossible de récupérer les produits de cette catégorie.');
     }
+  }
+
+  /// Annonces de la rubrique Moteur, avec les coordonnées de l'annonceur.
+  Future<List<Map<String, dynamic>>> getMotorProducts() async {
+    final response = await _supabase
+        .from('products')
+        .select(
+            '*, merchant:merchant_id(id, business_name, business_image, business_phone, business_address, is_verified)')
+        .eq('is_active', true)
+        .eq('category', MotorCatalog.category)
+        .order('created_at', ascending: false);
+    return List<Map<String, dynamic>>.from(response);
   }
 
   // Méthode pour récupérer les produits d'un e-commerçant spécifique

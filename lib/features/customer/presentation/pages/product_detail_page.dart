@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../../core/constants/motor_catalog.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../data/models/motor_listing.dart';
 import '../../../../data/services/product_service.dart';
 import '../../../../data/services/cart_service.dart';
 import '../../../../data/services/favorites_service.dart';
 import '../widgets/contact_seller_widget.dart';
+import '../widgets/motor_quote_sheet.dart';
 import '../../../../core/error_handling/error_handler.dart';
 
 class ProductDetailPage extends StatefulWidget {
@@ -67,6 +71,65 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     );
   }
 
+  Future<void> _openVideo(Uri url) async {
+    var opened = false;
+    try {
+      opened = await launchUrl(url, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      // Aucun lecteur disponible : message ci-dessous.
+    }
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Impossible d’ouvrir la vidéo')),
+      );
+    }
+  }
+
+  Widget _buildMotorSpecs(MotorListing motor) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Caractéristiques',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          for (final (label, value) in motor.specs)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: Text(
+                      label,
+                      style: TextStyle(color: Colors.grey[600]),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 3,
+                    child: Text(
+                      value,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (motor.videoUrl != null)
+            TextButton.icon(
+              onPressed: () => _openVideo(motor.videoUrl!),
+              icon: const Icon(Icons.play_circle_outline),
+              label: const Text('Voir la vidéo'),
+            ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _loadProduct() async {
     try {
       final product = await _productService.getProductById(widget.productId);
@@ -118,6 +181,11 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         ? ((originalPrice - price) / originalPrice * 100).roundToDouble()
         : 0;
 
+    final motor = MotorListing(product);
+    final isMotor = product['category'] == MotorCatalog.category;
+    // Mise en relation : seuls les pièces et accessoires passent par le panier.
+    final bool showCart = !isMotor || (motor.service?.isStockItem ?? false);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Détail du produit'),
@@ -166,6 +234,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               )
             else
               Container(
+                width: double.infinity,
                 height: 300,
                 color: Colors.grey[200],
                 child: Icon(
@@ -221,7 +290,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   Row(
                     children: [
                       Text(
-                        '${price.toStringAsFixed(0)} FCFA',
+                        isMotor && price <= 0
+                            ? 'Sur devis'
+                            : '${price.toStringAsFixed(0)} FCFA',
                         style: TextStyle(
                           fontSize: 28,
                           fontWeight: FontWeight.bold,
@@ -318,6 +389,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   ),
                   const SizedBox(height: 16),
 
+                  if (motor.specs.isNotEmpty) _buildMotorSpecs(motor),
+
                   // Description
                   const Text(
                     'Description',
@@ -338,7 +411,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   const SizedBox(height: 24),
 
                   // Quantité
-                  Row(
+                  if (showCart) Row(
                     children: [
                       const Text(
                         'Quantité:',
@@ -416,7 +489,29 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Row(
               children: [
-                // Bouton d'ajout au panier
+                // Bouton de devis (Moteur) ou d'ajout au panier
+                if (!showCart)
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => showMotorQuoteSheet(
+                        context,
+                        merchantId: product['merchant_id'].toString(),
+                        merchant: motor.merchant,
+                        listing: motor,
+                      ),
+                      icon: const Icon(Icons.request_quote_outlined),
+                      label: const Text('Demander un devis'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.secondaryColor,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  )
+                else
                 Expanded(
                   child: ElevatedButton.icon(
                     onPressed: () async {

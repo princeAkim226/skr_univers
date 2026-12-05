@@ -11,6 +11,8 @@ import '../../features/customer/presentation/pages/habitation_category_page.dart
 import '../../features/customer/presentation/pages/vetements_category_page.dart';
 import '../../features/customer/presentation/pages/livres_category_page.dart';
 import '../../features/customer/presentation/pages/motor_category_page.dart';
+import '../../features/customer/presentation/pages/motor_listings_page.dart';
+import '../../features/customer/presentation/pages/motor_professionals_page.dart';
 import '../../features/customer/presentation/pages/beaute_category_page.dart';
 import '../../features/customer/presentation/pages/electronics_category_page.dart';
 import '../../features/customer/presentation/pages/equipements_category_page.dart';
@@ -166,6 +168,27 @@ class AppRouter {
             path: 'motor',
             name: 'customer-motor',
             builder: (context, state) => const MotorCategoryPage(),
+            routes: [
+              GoRoute(
+                path: 'listings',
+                name: 'customer-motor-listings',
+                builder: (context, state) {
+                  final params = state.uri.queryParameters;
+                  return MotorListingsPage(
+                    initialVehicle: params['vehicle'],
+                    initialService: params['service'],
+                    initialQuery: params['q'] ?? '',
+                  );
+                },
+              ),
+              GoRoute(
+                path: 'professionals',
+                name: 'customer-motor-professionals',
+                builder: (context, state) => MotorProfessionalsPage(
+                  forQuote: state.uri.queryParameters['devis'] == '1',
+                ),
+              ),
+            ],
           ),
           GoRoute(
             path: 'beaute',

@@ -5,6 +5,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/number_utils.dart';
 import '../../../../data/services/messaging_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class ContactSellerWidget extends StatelessWidget {
   final Map<String, dynamic> merchant;
@@ -286,9 +287,7 @@ class ContactSellerWidget extends StatelessWidget {
     }
     
     try {
-      // Note: url_launcher est nécessaire pour les appels téléphoniques
-      // await launchUrl(Uri(scheme: 'tel', path: phoneNumber));
-      print('Appel vers: $phoneNumber');
+      await launchUrl(Uri(scheme: 'tel', path: phoneNumber));
     } catch (e) {
       print('Erreur lors de l\'appel: $e');
     }

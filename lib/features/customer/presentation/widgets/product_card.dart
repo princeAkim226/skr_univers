@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/constants/motor_catalog.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/services/image_service.dart';
 
@@ -64,6 +65,10 @@ class ProductCard extends StatelessWidget {
             title: title,
             merchantName: merchantName,
             price: price,
+            priceLabel: price <= 0 &&
+                    product['category'] == MotorCatalog.category
+                ? 'Sur devis'
+                : '${price.toStringAsFixed(0)} FCFA',
             originalPrice: originalPrice,
             hasDiscount: hasDiscount,
             discountPercentage: discountPercentage,
@@ -118,6 +123,7 @@ class _ProductCardBody extends StatelessWidget {
   final String title;
   final String merchantName;
   final double price;
+  final String priceLabel;
   final double? originalPrice;
   final bool hasDiscount;
   final double discountPercentage;
@@ -129,6 +135,7 @@ class _ProductCardBody extends StatelessWidget {
     required this.title,
     required this.merchantName,
     required this.price,
+    required this.priceLabel,
     required this.originalPrice,
     required this.hasDiscount,
     required this.discountPercentage,
@@ -254,7 +261,7 @@ class _ProductCardBody extends StatelessWidget {
                 ),
                 const Spacer(),
                 Text(
-                  '${price.toStringAsFixed(0)} FCFA',
+                  priceLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(

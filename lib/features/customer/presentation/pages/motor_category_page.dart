@@ -1,240 +1,211 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/constants/motor_catalog.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/utils/number_utils.dart';
+import '../../../../data/models/motor_listing.dart';
 import '../../../../data/services/product_service.dart';
-import '../widgets/product_card.dart';
-import '../../../../core/error_handling/error_handler.dart';
+import '../widgets/motor_widgets.dart';
 
+/// Accueil de la rubrique Moteur : recherche, catégories et services.
 class MotorCategoryPage extends StatefulWidget {
-  const MotorCategoryPage({super.key});
+  final MotorLoader? loader;
+
+  const MotorCategoryPage({super.key, this.loader});
 
   @override
   State<MotorCategoryPage> createState() => _MotorCategoryPageState();
 }
 
 class _MotorCategoryPageState extends State<MotorCategoryPage> {
-  final ProductService _productService = ProductService();
-
+  final _searchCtrl = TextEditingController();
+  List<MotorListing> _recent = [];
   bool _loading = true;
-  List<Map<String, dynamic>> _allProducts = [];
-  String _type = 'Tous';
-  String _condition = 'Toutes';
-  RangeValues _priceRange = const RangeValues(0, 100000000);
-
-  final List<String> _types = const [
-    'Tous',
-    'Voiture',
-    'Motocyclette',
-    'Engins lourds',
-    'Accessoires',
-  ];
+  bool _failed = false;
 
   @override
   void initState() {
     super.initState();
-    _loadMotor();
+    _load();
   }
 
-  Future<void> _loadMotor() async {
-    setState(() => _loading = true);
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
     try {
-      final list = await _productService.getProductsByCategory('Moteurs');
+      final products =
+          await (widget.loader ?? ProductService().getMotorProducts)();
+      if (!mounted) return;
       setState(() {
-        _allProducts = list;
+        _recent = products.take(6).map(MotorListing.new).toList();
         _loading = false;
       });
     } catch (e) {
-      setState(() => _loading = false);
+      debugPrint('Annonces Moteur indisponibles: $e');
       if (!mounted) return;
-      ErrorHandler.showError(context, e);
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
     }
   }
 
-  List<Map<String, dynamic>> _applyFilters() {
-    return _allProducts.where((p) {
-      final price = NumberUtils.toDouble(p['price']);
-      if (price < _priceRange.start || price > _priceRange.end) {
-        return false;
-      }
-
-      final title = (p['title'] ?? '').toString().toLowerCase();
-      final desc = (p['description'] ?? '').toString().toLowerCase();
-      final tags = (p['tags'] as List?)?.map((e) => e.toString().toLowerCase()).toList() ?? [];
-      final joined = (title + ' ' + desc + ' ' + tags.join(' ')).toLowerCase();
-
-      if (_type != 'Tous' && !joined.contains(_type.toLowerCase().split(' ').first)) {
-        return false;
-      }
-
-      if (_condition != 'Toutes' && !joined.contains(_condition.toLowerCase())) {
-        return false;
-      }
-
-      return true;
-    }).toList();
+  void _openListings({String? vehicle, String? service, String? query}) {
+    final params = {
+      if (vehicle != null) 'vehicle': vehicle,
+      if (service != null) 'service': service,
+      if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+    };
+    context.push(
+      Uri(
+        path: '/customer/motor/listings',
+        queryParameters: params.isEmpty ? null : params,
+      ).toString(),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final filtered = _applyFilters();
-
     return Scaffold(
       backgroundColor: AppTheme.backgroundColor,
-      appBar: AppBar(
-        elevation: 0,
-        backgroundColor: AppTheme.primaryColor,
-        foregroundColor: Colors.white,
-        title: const Text('Motor - Véhicules'),
-        centerTitle: true,
-      ),
-      body: Column(
-        children: [
-          // Segments (état)
-          Container(
-            margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: AppTheme.lightShadow,
+      appBar: motorAppBar('Moteur'),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          children: [
+            MotorSearchField(
+              controller: _searchCtrl,
+              hint: 'Véhicule, pièce, service, marque…',
+              onSubmitted: (value) => _openListings(query: value),
             ),
-            child: Row(
+            const SizedBox(height: 24),
+            const MotorSectionTitle('Catégories'),
+            Row(
               children: [
-                Expanded(child: _buildSegment('Toutes', _condition == 'Toutes', Icons.all_inclusive)),
-                const SizedBox(width: 4),
-                Expanded(child: _buildSegment('Neuf', _condition == 'Neuf', Icons.fiber_new)),
-                const SizedBox(width: 4),
-                Expanded(child: _buildSegment('Occasion', _condition == 'Occasion', Icons.history)),
-                const SizedBox(width: 4),
-                Expanded(child: _buildSegment('Location', _condition == 'Location', Icons.key)),
+                for (final (i, v) in MotorCatalog.vehicles.indexed) ...[
+                  if (i > 0) const SizedBox(width: 10),
+                  Expanded(
+                    child: _VehicleTile(
+                      vehicle: v,
+                      onTap: () => _openListings(vehicle: v.id),
+                    ),
+                  ),
+                ],
               ],
             ),
-          ),
-
-          // Carte filtres
-          Container(
-            margin: const EdgeInsets.all(16),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: AppTheme.lightShadow,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            const SizedBox(height: 24),
+            const MotorSectionTitle('Explorer les services'),
+            GridView(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 140,
+                mainAxisExtent: 104,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+              ),
               children: [
-                Row(
-                  children: [
-                    Icon(Icons.tune, size: 18, color: AppTheme.primaryColor),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Filtres',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.textPrimaryColor,
-                      ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      onPressed: _loadMotor,
-                      icon: const Icon(Icons.refresh, size: 20),
-                      color: AppTheme.textSecondaryColor,
-                      tooltip: 'Rafraîchir',
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        value: _type,
-                        decoration: const InputDecoration(
-                          labelText: 'Type',
-                        ),
-                        items: _types
-                            .map((t) => DropdownMenuItem<String>(
-                                  value: t,
-                                  child: Text(t),
-                                ))
-                            .toList(),
-                        onChanged: (v) => setState(() => _type = v ?? 'Tous'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Prix',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.textSecondaryColor,
+                for (final s in MotorCatalog.services)
+                  _ServiceTile(
+                    icon: s.icon,
+                    label: s.id == 'vente' ? 'Acheter / Vendre' : s.label,
+                    onTap: () => _openListings(service: s.id),
                   ),
+                _ServiceTile(
+                  icon: Icons.engineering_outlined,
+                  label: 'Professionnels',
+                  onTap: () => context.push('/customer/motor/professionals'),
                 ),
-                RangeSlider(
-                  values: _priceRange,
-                  min: 0,
-                  max: 100000000,
-                  divisions: 20,
-                  labels: RangeLabels(
-                    _priceRange.start.toInt().toString(),
-                    _priceRange.end.toInt().toString(),
-                  ),
-                  onChanged: (values) {
-                    setState(() => _priceRange = values);
-                  },
+                _ServiceTile(
+                  icon: Icons.request_quote_outlined,
+                  label: 'Demande de devis',
+                  highlighted: true,
+                  onTap: () =>
+                      context.push('/customer/motor/professionals?devis=1'),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : filtered.isEmpty
-                    ? _buildEmptyState(
-                        icon: Icons.directions_car,
-                        title: 'Aucun véhicule pour le moment',
-                        subtitle: 'Les annonces apparaîtront ici. Essayez d’élargir vos filtres.',
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                        itemCount: filtered.length,
-                        itemBuilder: (context, index) {
-                          final product = filtered[index];
-                          return ProductCard(product: product);
-                        },
-                      ),
-          ),
-        ],
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                const Expanded(child: MotorSectionTitle('Annonces récentes')),
+                TextButton(
+                  onPressed: () => _openListings(),
+                  child: const Text('Tout voir'),
+                ),
+              ],
+            ),
+            _buildRecent(),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildSegment(String label, bool selected, IconData icon) {
+  Widget _buildRecent() {
+    if (_loading) {
+      return const Padding(
+        padding: EdgeInsets.all(32),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_failed) {
+      return MotorMessage(
+        icon: Icons.cloud_off,
+        title: 'Annonces indisponibles',
+        subtitle: 'Vérifiez votre connexion puis réessayez.',
+        actionLabel: 'Réessayer',
+        onAction: _load,
+      );
+    }
+    if (_recent.isEmpty) {
+      return const MotorMessage(
+        icon: Icons.directions_car,
+        title: 'Aucune annonce pour le moment',
+        subtitle: 'Les nouvelles annonces apparaîtront ici.',
+      );
+    }
+    return MotorProductGrid(listings: _recent, shrinkWrap: true);
+  }
+}
+
+class _VehicleTile extends StatelessWidget {
+  final MotorVehicle vehicle;
+  final VoidCallback onTap;
+
+  const _VehicleTile({required this.vehicle, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
     return Material(
-      color: selected ? AppTheme.primaryColor : Colors.transparent,
-      borderRadius: BorderRadius.circular(10),
+      color: AppTheme.primaryColor,
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: () => setState(() => _condition = label),
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 4),
+          child: Column(
             children: [
-              Icon(icon, size: 16, color: selected ? Colors.white : AppTheme.textSecondaryColor),
-              const SizedBox(width: 6),
-              Flexible(
+              Icon(vehicle.icon, color: Colors.white, size: 34),
+              const SizedBox(height: 8),
+              FittedBox(
+                fit: BoxFit.scaleDown,
                 child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: selected ? Colors.white : AppTheme.textSecondaryColor,
+                  vehicle.label,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -244,57 +215,57 @@ class _MotorCategoryPageState extends State<MotorCategoryPage> {
       ),
     );
   }
+}
 
-  Widget _buildEmptyState({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: AppTheme.lightShadow,
+class _ServiceTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool highlighted;
+
+  const _ServiceTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.highlighted = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: highlighted ? const Color(0xFFE8F5E9) : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: highlighted ? AppTheme.primaryColor : const Color(0xFFE6EEE6),
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 90,
-              height: 90,
-              decoration: BoxDecoration(
-                color: AppTheme.primaryColor.withOpacity(0.08),
-                shape: BoxShape.circle,
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: AppTheme.primaryColor, size: 28),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 1.2,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.textPrimaryColor,
+                ),
               ),
-              child: Icon(icon, size: 44, color: AppTheme.primaryColor),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.textPrimaryColor,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                color: AppTheme.textSecondaryColor,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
-

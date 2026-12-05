@@ -6,11 +6,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/constants/categories.dart';
+import '../../../../core/constants/motor_catalog.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/services/product_service.dart';
 import '../../../../data/services/location_service.dart';
 import '../widgets/image_editor_widget.dart';
 import '../widgets/custom_category_dialog.dart';
+import '../widgets/motor_listing_form.dart';
 import '../../../../core/error_handling/error_handler.dart';
 
 class AddProductPage extends StatefulWidget {
@@ -25,6 +27,7 @@ class _AddProductPageState extends State<AddProductPage> {
   String _habGoal = 'Vente';
   final _habRoomsCtrl = TextEditingController();
   final _habSurfaceCtrl = TextEditingController();
+  final _motor = MotorFormData();
   final _formKey = GlobalKey<FormState>();
   final _titleCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
@@ -39,6 +42,15 @@ class _AddProductPageState extends State<AddProductPage> {
   double? _latitude;
   double? _longitude;
   String? _address;
+
+  bool get _isMotor => _selectedCategory == MotorCatalog.category;
+
+  /// Prestations Moteur : sans prix, l'annonce est « sur devis ».
+  bool get _priceOptional => _isMotor && !_motor.service.priceRequired;
+
+  bool get _hasStock =>
+      _selectedCategory != 'Habitations' &&
+      (!_isMotor || _motor.service.isStockItem);
 
   final _service = ProductService();
   final _locationService = LocationService();
@@ -157,6 +169,7 @@ class _AddProductPageState extends State<AddProductPage> {
   void dispose() {
     _habRoomsCtrl.dispose();
     _habSurfaceCtrl.dispose();
+    _motor.dispose();
     _titleCtrl.dispose();
     _descCtrl.dispose();
     _priceCtrl.dispose();
@@ -172,16 +185,19 @@ class _AddProductPageState extends State<AddProductPage> {
       await _service.createProduct(
         title: _titleCtrl.text.trim(),
         description: _descCtrl.text.trim(),
-        price: double.parse(_priceCtrl.text.trim()),
+        price: _priceOptional && _priceCtrl.text.trim().isEmpty
+            ? 0
+            : double.parse(_priceCtrl.text.trim()),
         originalPrice: _origPriceCtrl.text.trim().isEmpty
             ? null
             : double.parse(_origPriceCtrl.text.trim()),
-        stockQuantity: int.parse(_stockCtrl.text.trim()),
+        stockQuantity: _hasStock ? int.parse(_stockCtrl.text.trim()) : 1,
         category: _selectedCategory,
         images: _images,
         latitude: _latitude,
         longitude: _longitude,
         address: _address,
+        motorDetails: _isMotor ? _motor.toMap() : null,
         propertyGoal: _selectedCategory == 'Habitations' ? _habGoal : null,
         propertyType: _selectedCategory == 'Habitations' ? _habType : null,
         propertyRooms:
@@ -386,6 +402,18 @@ class _AddProductPageState extends State<AddProductPage> {
                         ),
                       ),
                     ],
+                    if (_isMotor) ...[
+                      const SizedBox(height: 14),
+                      _SectionCard(
+                        title: 'Annonce Moteur',
+                        subtitle: 'Véhicule, pièce ou service proposé',
+                        child: MotorListingForm(
+                          data: _motor,
+                          decoration: _fieldDecoration,
+                          onChanged: () => setState(() {}),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 14),
                     _SectionCard(
                       title: 'Informations',
@@ -397,7 +425,9 @@ class _AddProductPageState extends State<AddProductPage> {
                             decoration: _fieldDecoration(
                               label: 'Titre',
                               icon: Icons.title_rounded,
-                              hint: 'Ex: Maison 4 pièces Ouaga',
+                              hint: _isMotor
+                                  ? 'Ex: Toyota Corolla 2018'
+                                  : 'Ex: Maison 4 pièces Ouaga',
                             ),
                             validator: (v) => v == null || v.trim().isEmpty
                                 ? 'Titre requis'
@@ -421,7 +451,9 @@ class _AddProductPageState extends State<AddProductPage> {
                     const SizedBox(height: 14),
                     _SectionCard(
                       title: 'Tarif',
-                      subtitle: 'Prix affiché aux clients',
+                      subtitle: _priceOptional
+                          ? 'Laisse le prix vide pour « Sur devis »'
+                          : 'Prix affiché aux clients',
                       child: Column(
                         children: [
                           Row(
@@ -434,10 +466,15 @@ class _AddProductPageState extends State<AddProductPage> {
                                     icon: Icons.payments_outlined,
                                   ),
                                   keyboardType: TextInputType.number,
-                                  validator: (v) => (v == null ||
-                                          double.tryParse(v) == null)
-                                      ? 'Prix invalide'
-                                      : null,
+                                  validator: (v) {
+                                    final text = v?.trim() ?? '';
+                                    if (text.isEmpty && _priceOptional) {
+                                      return null;
+                                    }
+                                    return double.tryParse(text) == null
+                                        ? 'Prix invalide'
+                                        : null;
+                                  },
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -454,7 +491,7 @@ class _AddProductPageState extends State<AddProductPage> {
                               ),
                             ],
                           ),
-                          if (_selectedCategory != 'Habitations') ...[
+                          if (_hasStock) ...[
                             const SizedBox(height: 12),
                             TextFormField(
                               controller: _stockCtrl,
