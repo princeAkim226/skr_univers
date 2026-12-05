@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:skr_univers/core/constants/app_constants.dart';
 import 'package:skr_univers/core/theme/app_theme.dart';
 import 'package:skr_univers/features/merchant/presentation/widgets/id_card_upload_widget.dart';
 import 'package:skr_univers/data/services/location_service.dart';
@@ -91,11 +92,11 @@ class _MerchantSignupPageState extends State<MerchantSignupPage> {
         try {
           if (_idCardFront != null) {
             final XFile frontFile = XFile(_idCardFront!);
-            uploadedFrontImage = await ImageService.uploadImageFromXFile(frontFile, 'product-images');
+            uploadedFrontImage = await ImageService.uploadImageFromXFile(frontFile, AppConstants.productImagesBucket);
           }
           if (_idCardBack != null) {
             final XFile backFile = XFile(_idCardBack!);
-            uploadedBackImage = await ImageService.uploadImageFromXFile(backFile, 'product-images');
+            uploadedBackImage = await ImageService.uploadImageFromXFile(backFile, AppConstants.productImagesBucket);
           }
         } catch (e) {
           uploadFailed = true;

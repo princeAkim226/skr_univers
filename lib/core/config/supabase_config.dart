@@ -1,22 +1,9 @@
-/// Configuration Supabase - permet de gérer plusieurs projets.
-///
-/// Projet actif actuellement :
-/// https://dmmtdmpcguybkshmdhzd.supabase.co
+/// Supabase self-hosté sur le VPS (Coolify), schéma isolé `bplace`.
+/// L'API publique est https://api.raaga-bf.com — les anciens projets cloud sont hors ligne.
 class SupabaseConfig {
-  /// true = projet actif (dmmtdmpcguybkshmdhzd)
-  /// false = projet précédent (kadmbndujdygbdzleojn)
-  static const bool useNewProject = true;
+  static const String supabaseUrl = 'https://api.raaga-bf.com';
+  static const String supabaseAnonKey = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJzdXBhYmFzZSIsImlhdCI6MTc4OTM3OTc2MCwiZXhwIjo0OTQ1MDUzMzYwLCJyb2xlIjoiYW5vbiJ9.qFdsqIcMeQeGUYJaV5TjGvYZq84qg3L16p_uFS0qeZk';
 
-  // --- Projet précédent raaga ---
-  static const String _oldUrl = 'https://kadmbndujdygbdzleojn.supabase.co';
-  static const String _oldAnonKey = 'sb_publishable_mCt5OGnlK-_OQ30jiRhI2Q_BfO2wG40';
-
-  // --- Projet actif ---
-  static const String _newUrl = 'https://dmmtdmpcguybkshmdhzd.supabase.co';
-  /// Clé publique (Dashboard > Project Settings > API).
-  /// Si l'auth échoue avec "Invalid API key", utilise la clé JWT "anon" (commence par eyJ...).
-  static const String _newAnonKey = 'sb_publishable_WbG65xW9lmsbrw8QExnfyw_PmAm-fKr';
-
-  static String get supabaseUrl => useNewProject ? _newUrl : _oldUrl;
-  static String get supabaseAnonKey => useNewProject ? _newAnonKey : _oldAnonKey;
+  /// Schéma Postgres dédié. `public` et `sooma` ne sont pas utilisés par B-Place.
+  static const String dbSchema = 'bplace';
 }

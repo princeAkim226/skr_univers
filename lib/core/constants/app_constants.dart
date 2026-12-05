@@ -23,7 +23,7 @@ class AppConstants {
   static String get supabaseAnonKey => SupabaseConfig.supabaseAnonKey;
   
   // Storage Buckets
-  static const String productImagesBucket = 'product-images';
+  static const String productImagesBucket = 'bplace-product-images';
   
   // Image Placeholders
   static const String productPlaceholder = 'https://via.placeholder.com/300x300?text=Produit';

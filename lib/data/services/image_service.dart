@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/constants/app_constants.dart';
 
 class ImageService {
   static const int maxImageSize = 1024; // Taille maximale en pixels
@@ -272,12 +273,12 @@ class ImageService {
         
       // Uploader vers Supabase Storage (utiliser le bucket product-images)
       await Supabase.instance.client.storage
-          .from('product-images')
+          .from(AppConstants.productImagesBucket)
           .uploadBinary(filePath, bytes);
       
       // Obtenir l'URL publique
       final publicUrl = Supabase.instance.client.storage
-          .from('product-images')
+          .from(AppConstants.productImagesBucket)
           .getPublicUrl(filePath);
         
         return publicUrl;
@@ -304,12 +305,12 @@ class ImageService {
       
       // Uploader vers Supabase Storage (utiliser le bucket product-images)
       await Supabase.instance.client.storage
-          .from('product-images')
+          .from(AppConstants.productImagesBucket)
           .uploadBinary(filePath, bytes);
       
       // Obtenir l'URL publique
       final publicUrl = Supabase.instance.client.storage
-          .from('product-images')
+          .from(AppConstants.productImagesBucket)
           .getPublicUrl(filePath);
       
       print('Image uploadée avec succès: $publicUrl');

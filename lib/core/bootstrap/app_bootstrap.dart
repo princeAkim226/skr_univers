@@ -26,6 +26,9 @@ Future<void> bootstrapApp({
     await Supabase.initialize(
       url: SupabaseConfig.supabaseUrl,
       anonKey: SupabaseConfig.supabaseAnonKey,
+      postgrestOptions: const PostgrestClientOptions(
+        schema: SupabaseConfig.dbSchema,
+      ),
     );
 
     if (initNotifications) {

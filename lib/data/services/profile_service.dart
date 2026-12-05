@@ -246,7 +246,7 @@ class ProfileService {
     final fileName =
         '${user.id}_${DateTime.now().millisecondsSinceEpoch}.$ext';
 
-    await _supabase.storage.from('profile-images').uploadBinary(
+    await _supabase.storage.from('bplace-profile-images').uploadBinary(
           fileName,
           bytes,
           fileOptions: FileOptions(
@@ -256,7 +256,7 @@ class ProfileService {
         );
 
     final publicUrl =
-        _supabase.storage.from('profile-images').getPublicUrl(fileName);
+        _supabase.storage.from('bplace-profile-images').getPublicUrl(fileName);
 
     final existing = await _supabase
         .from('customers')
@@ -308,14 +308,14 @@ class ProfileService {
     final fileName =
         'business_${user.id}_${DateTime.now().millisecondsSinceEpoch}.$ext';
 
-    await _supabase.storage.from('profile-images').uploadBinary(
+    await _supabase.storage.from('bplace-profile-images').uploadBinary(
           fileName,
           bytes,
           fileOptions: FileOptions(contentType: 'image/$ext', upsert: true),
         );
 
     final publicUrl =
-        _supabase.storage.from('profile-images').getPublicUrl(fileName);
+        _supabase.storage.from('bplace-profile-images').getPublicUrl(fileName);
 
     await _supabase.from('merchants').update({
       'business_image': publicUrl,
